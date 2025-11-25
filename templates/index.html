@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prochains Trams - Saint-Jean-de-Védas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: #111;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid #222;
+        }
+
+        .header h1 {
+            font-size: 2.2em;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #fff;
+            letter-spacing: -0.5px;
+        }
+
+        .header .location {
+            font-size: 1.1em;
+            color: #999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .header .direction {
+            font-size: 0.95em;
+            color: #666;
+            margin-top: 6px;
+        }
+
+        .content {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        .tram-list {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .tram-item {
+            background: #1a1a1a;
+            border-radius: 8px;
+            padding: 18px 25px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #222;
+            transition: all 0.2s ease;
+        }
+
+        .tram-item:hover {
+            background: #1f1f1f;
+            border-color: #333;
+        }
+
+        .tram-item.urgent {
+            background: #1a1111;
+            border-color: #3a1515;
+        }
+
+        .tram-item.urgent .tram-time {
+            color: #ff5757;
+        }
+
+        .tram-number {
+            font-size: 1.8em;
+            font-weight: 500;
+            color: #444;
+            min-width: 45px;
+        }
+
+        .tram-info {
+            flex: 1;
+            margin-left: 20px;
+        }
+
+        .tram-time {
+            font-size: 1.6em;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #fff;
+        }
+
+        .tram-countdown {
+            font-size: 1em;
+            color: #666;
+        }
+
+        .tram-hour {
+            font-size: 2.2em;
+            font-weight: 600;
+            text-align: right;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .footer {
+            background: #111;
+            padding: 12px;
+            text-align: center;
+            border-top: 1px solid #222;
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #666;
+        }
+
+        .error {
+            background: #1a1111;
+            border: 1px solid #3a1515;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            margin: 20px;
+            color: #ff5757;
+        }
+
+        .no-trams {
+            text-align: center;
+            font-size: 1.4em;
+            padding: 50px;
+            color: #666;
+        }
+
+        .icon {
+            opacity: 0.7;
+        }
+
+        .update-indicator {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: #4cd964;
+            border-radius: 50%;
+            margin-left: 8px;
+        }
+
+        /* Optimisation pour écran 7" (800x480) */
+        @media (max-width: 800px) {
+            .header h1 {
+                font-size: 2em;
+            }
+            .header .location {
+                font-size: 1em;
+            }
+            .tram-item {
+                padding: 15px 20px;
+            }
+            .tram-number {
+                font-size: 2em;
+            }
+            .tram-time {
+                font-size: 1.5em;
+            }
+            .tram-hour {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Prochains Trams</h1>
+        <div class="location">
+            <span>Saint-Jean-de-Védas Centre</span>
+        </div>
+        <div class="direction">
+            <span>→ Notre-Dame de Sablassou</span>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="tram-list" id="tramList">
+            <div class="loading">
+                <div>Chargement...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <span id="updateTime">--:--:--</span>
+        <span class="update-indicator"></span>
+    </div>
+
+    <script>
+        let updateInterval;
+        const REFRESH_INTERVAL = 30000; // 30 secondes
+
+        function getTimeEmoji(minutes) {
+            if (minutes < 1) return '●';
+            if (minutes <= 2) return '●';
+            if (minutes <= 5) return '●';
+            return '●';
+        }
+
+        function getTimeText(minutes) {
+            if (minutes < 1) return 'À l\'approche';
+            if (minutes === 1) return '1 minute';
+            return `${minutes} min`;
+        }
+
+        function formatTramItem(tram, index) {
+            const isUrgent = tram.minutes <= 5;
+            const emoji = getTimeEmoji(tram.minutes);
+            const timeText = getTimeText(tram.minutes);
+
+            return `
+                <div class="tram-item ${isUrgent ? 'urgent' : ''}" style="animation-delay: ${index * 0.1}s">
+                    <div class="tram-number">${index + 1}</div>
+                    <div class="tram-info">
+                        <div class="tram-time">${emoji} ${timeText}</div>
+                        <div class="tram-countdown">Ligne ${tram.route}</div>
+                    </div>
+                    <div class="tram-hour">${tram.arrival}</div>
+                </div>
+            `;
+        }
+
+        async function loadTrams() {
+            try {
+                const response = await fetch('/api/trams');
+                const data = await response.json();
+
+                if (data.success) {
+                    const tramList = document.getElementById('tramList');
+                    const updateTime = document.getElementById('updateTime');
+
+                    if (data.trams.length === 0) {
+                        tramList.innerHTML = '<div class="no-trams">Aucun tram prévu</div>';
+                    } else {
+                        tramList.innerHTML = data.trams.map((tram, index) => formatTramItem(tram, index)).join('');
+                    }
+
+                    updateTime.textContent = data.updated_at;
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                document.getElementById('tramList').innerHTML = `
+                    <div class="error">
+                        <div>Erreur de chargement</div>
+                        <div style="font-size: 0.85em; margin-top: 8px; opacity: 0.7;">${error.message}</div>
+                    </div>
+                `;
+            }
+        }
+
+        // Charger immédiatement au démarrage
+        loadTrams();
+
+        // Rafraîchir automatiquement toutes les 30 secondes
+        updateInterval = setInterval(loadTrams, REFRESH_INTERVAL);
+
+        // Rafraîchir quand la page devient visible
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                loadTrams();
+            }
+        });
+    </script>
+</body>
+</html>
